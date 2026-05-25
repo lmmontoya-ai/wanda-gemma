@@ -63,15 +63,26 @@ class StdlibSmokeTests(unittest.TestCase):
                     [
                         "--model_id",
                         "google/gemma-2-2b",
+                        "--eval_jsonl",
+                        "eval.jsonl",
                         "--sparsities",
-                        "0.4",
-                        "0.6",
+                        "0.04",
+                        "0.1",
+                        "--lrs",
+                        "1e-6",
+                        "3e-6",
+                        "--use_chat_template",
                         "--output_dir",
                         tmpdir,
                     ]
                 )
             plan = json.loads((Path(tmpdir) / "sweep_plan.json").read_text())
-            self.assertEqual([row["sparsity"] for row in plan], [0.4, 0.6])
+            self.assertIn("dense_command", plan)
+            self.assertIn("--use_chat_template", plan["dense_command"])
+            self.assertEqual([row["sparsity"] for row in plan["runs"]], [0.04, 0.1])
+            self.assertEqual([row["lr"] for row in plan["runs"][0]["pgd_runs"]], [1e-6, 3e-6])
+            summary = json.loads((Path(tmpdir) / "sweep_summary.json").read_text())
+            self.assertIsNone(summary["best_feasible"])
 
 
 if __name__ == "__main__":

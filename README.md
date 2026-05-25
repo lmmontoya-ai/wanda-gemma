@@ -78,4 +78,42 @@ python scripts/prepare_code_eval.py \
   --output_jsonl outputs/evals/mbpp_20.jsonl
 ```
 
+## Code Retention Sweep
+
+`wanda-sweep-sparsity` orchestrates the full dense baseline -> WANDA mask -> fixed-mask PGD -> code eval loop and writes both a runnable manifest and an aggregate retention summary.
+
+Start with a dry run to inspect the planned commands:
+
+```bash
+python scripts/sweep_sparsity.py \
+  --model_id google/gemma-3-1b-it \
+  --model_auto_class causal_lm \
+  --torch_dtype float16 \
+  --device cuda \
+  --sparsities 0.01 0.02 0.05 0.075 0.10 \
+  --lrs 1e-6 3e-6 \
+  --calibration_jsonl outputs/evals/mbpp_20.jsonl \
+  --train_jsonl outputs/evals/mbpp_20.jsonl \
+  --eval_jsonl outputs/evals/mbpp_20.jsonl \
+  --num_calibration_examples 20 \
+  --num_train_examples 20 \
+  --num_eval_examples 20 \
+  --batch_size 1 \
+  --max_length 256 \
+  --pgd_steps 100 \
+  --max_new_tokens 192 \
+  --temperature 0 \
+  --use_chat_template \
+  --output_dir outputs/sweeps/gemma3_1b_mbpp_smoke
+```
+
+Add `--execute` on a GPU host to run it, and add `--resume` to continue from existing `summary.json` artifacts after an interruption. The sweep writes:
+
+- `sweep_plan.json`: all subprocess commands and artifact paths.
+- `dense_eval/summary.json`: dense pass@1 baseline.
+- `masks/*.pt`: one mask per sparsity.
+- `checkpoints/*/summary.json`: PGD metadata and mask-violation count.
+- `evals/*/summary.json`: sparse pass@1 for each sparsity/LR pair.
+- `sweep_summary.json`: retention ratios and the highest sparsity meeting `--target_retention`.
+
 See [plan.md](plan.md) for the full research plan and scaling path.
