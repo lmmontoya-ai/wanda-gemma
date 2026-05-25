@@ -35,6 +35,10 @@ class StdlibSmokeTests(unittest.TestCase):
         self.assertTrue(result.passed)
         self.assertEqual(pass_at_1([result]), 1.0)
 
+    def test_extract_code_strips_unmatched_fences(self):
+        generation = "def add(a, b):\n    return a + b\n```"
+        self.assertEqual(extract_code(generation), "def add(a, b):\n    return a + b")
+
     def test_keyword_rubric_has_partial_and_correct_range(self):
         score = keyword_rubric_score(
             "Carbon impedes dislocation motion in iron.",

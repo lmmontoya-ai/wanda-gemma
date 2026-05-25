@@ -22,10 +22,16 @@ def load_benchmark_rows(
     split: str,
     limit: int | None = None,
     prompt_style: str = "code_only",
+    include_tests_in_prompt: bool = True,
 ) -> list[dict[str, str]]:
     benchmark = benchmark.lower()
     if benchmark in {"mbpp", "google-research-datasets/mbpp"}:
-        return load_mbpp_rows(split=split, limit=limit, prompt_style=prompt_style)
+        return load_mbpp_rows(
+            split=split,
+            limit=limit,
+            prompt_style=prompt_style,
+            include_tests_in_prompt=include_tests_in_prompt,
+        )
     if benchmark in {"humaneval", "openai_humaneval", "openai/openai_humaneval"}:
         return load_humaneval_rows(split=split, limit=limit, prompt_style=prompt_style)
     raise ValueError(f"Unsupported code benchmark {benchmark!r}.")
@@ -36,6 +42,7 @@ def load_mbpp_rows(
     split: str = "test",
     limit: int | None = None,
     prompt_style: str = "code_only",
+    include_tests_in_prompt: bool = True,
 ) -> list[dict[str, str]]:
     dataset = _load_first_available_dataset(
         ["google-research-datasets/mbpp", "mbpp"],
@@ -45,12 +52,18 @@ def load_mbpp_rows(
     for item in dataset:
         task = str(item.get("text") or item.get("prompt") or item.get("question") or "").strip()
         tests = _coerce_tests(item.get("test_list") or item.get("tests") or item.get("test"))
+        solution = str(item.get("code") or item.get("solution") or "").strip()
         if not task or not tests:
             continue
+        prompt_task = task
+        if include_tests_in_prompt:
+            prompt_task = f"{task}\n\nYour code must satisfy these tests:\n{tests}"
         rows.append(
             {
                 "task_id": str(item.get("task_id") or item.get("id") or len(rows)),
-                "prompt": format_code_prompt(task, prompt_style=prompt_style),
+                "question": task,
+                "solution": solution,
+                "prompt": format_code_prompt(prompt_task, prompt_style=prompt_style),
                 "tests": tests,
             }
         )
@@ -72,6 +85,7 @@ def load_humaneval_rows(
     rows: list[dict[str, str]] = []
     for item in dataset:
         prompt = str(item.get("prompt") or "").rstrip()
+        solution = str(item.get("canonical_solution") or item.get("solution") or "").strip()
         tests = str(item.get("test") or "").strip()
         entry_point = str(item.get("entry_point") or "").strip()
         if entry_point:
@@ -81,6 +95,8 @@ def load_humaneval_rows(
         rows.append(
             {
                 "task_id": str(item.get("task_id") or item.get("id") or len(rows)),
+                "question": prompt,
+                "solution": solution,
                 "prompt": prompt if prompt_style == "completion" else format_code_prompt(prompt, prompt_style=prompt_style),
                 "tests": tests,
             }

@@ -27,7 +27,13 @@ def extract_code(text: str) -> str:
     matches = CODE_BLOCK_RE.findall(text)
     if matches:
         return matches[-1].strip()
-    return text.strip()
+    lines = []
+    for line in text.strip().splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            continue
+        lines.append(line)
+    return "\n".join(lines).strip()
 
 
 def generate_completion(
