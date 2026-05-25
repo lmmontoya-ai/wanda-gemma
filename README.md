@@ -67,4 +67,15 @@ python scripts/eval_code.py \
   --output_dir outputs/evals/tiny_pgd_eval
 ```
 
+Prepare a small real unit-test benchmark subset:
+
+```bash
+python scripts/prepare_code_eval.py \
+  --benchmark mbpp \
+  --split test \
+  --num_examples 20 \
+  --prompt_style code_only \
+  --output_jsonl outputs/evals/mbpp_20.jsonl
+```
+
 See [plan.md](plan.md) for the full research plan and scaling path.

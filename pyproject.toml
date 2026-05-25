@@ -34,6 +34,7 @@ wanda-apply-mask = "wanda_gemma.cli.apply_mask:main"
 wanda-train-pgd = "wanda_gemma.cli.train_pgd:main"
 wanda-eval-code = "wanda_gemma.cli.eval_code:main"
 wanda-eval-ood = "wanda_gemma.cli.eval_ood:main"
+wanda-prepare-code-eval = "wanda_gemma.cli.prepare_code_eval:main"
 wanda-sweep-sparsity = "wanda_gemma.cli.sweep_sparsity:main"
 
 [tool.setuptools.packages.find]
