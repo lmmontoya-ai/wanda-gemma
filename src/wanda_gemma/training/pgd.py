@@ -84,10 +84,14 @@ class FixedMaskPGDTrainer:
         self.model.train()
         self.optimizer.zero_grad(set_to_none=True)
         loss = self.loss_fn(self.model, batch)
+        if not bool(torch.isfinite(loss.detach()).all().item()):
+            raise FloatingPointError(f"Non-finite PGD loss before optimizer step: {float(loss.detach().item())}")
         loss.backward()
         grad_norm = None
         if self.grad_clip_norm is not None:
             grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip_norm)
+            if not bool(torch.isfinite(grad_norm.detach()).all().item()):
+                raise FloatingPointError(f"Non-finite PGD gradient norm before optimizer step: {float(grad_norm)}")
         invariants = projected_optimizer_step(
             self.model,
             self.optimizer,

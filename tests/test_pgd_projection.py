@@ -50,6 +50,25 @@ class PGDProjectionTests(unittest.TestCase):
         self.assertTrue(model.masked.weight.requires_grad)
         self.assertFalse(model.other.weight.requires_grad)
 
+    def test_pgd_raises_before_nonfinite_step(self):
+        from wanda_gemma.training.pgd import FixedMaskPGDTrainer
+
+        model = torch.nn.Sequential()
+        model.add_module("proj", torch.nn.Linear(2, 1, bias=False))
+        original = model.proj.weight.detach().clone()
+        mask = {"proj": torch.ones_like(model.proj.weight, dtype=torch.bool)}
+        optimizer = torch.optim.AdamW(model.parameters(), lr=0.1)
+        trainer = FixedMaskPGDTrainer(
+            model=model,
+            optimizer=optimizer,
+            masks=mask,
+            loss_fn=lambda _model, _batch: torch.tensor(float("nan"), requires_grad=True),
+        )
+
+        with self.assertRaises(FloatingPointError):
+            trainer.train_step({})
+        self.assertTrue(torch.equal(model.proj.weight, original))
+
 
 if __name__ == "__main__":
     unittest.main()
