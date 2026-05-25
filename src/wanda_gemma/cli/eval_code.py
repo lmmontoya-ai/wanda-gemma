@@ -42,6 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--num_examples", type=int, default=None)
     parser.add_argument("--max_new_tokens", type=int, default=512)
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument(
+        "--use_chat_template",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Wrap prompts with the tokenizer chat template before generation.",
+    )
     parser.add_argument("--output_dir", required=True)
     parser.add_argument("--timeout_s", type=float, default=5.0)
     return parser
@@ -87,6 +93,7 @@ def main(argv: list[str] | None = None) -> None:
                 device=device,
                 max_new_tokens=args.max_new_tokens,
                 temperature=args.temperature,
+                use_chat_template=args.use_chat_template,
             )
             generated_rows.append({**row, "generation": generation})
         rows = generated_rows

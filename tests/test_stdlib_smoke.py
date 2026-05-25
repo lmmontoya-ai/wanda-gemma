@@ -39,6 +39,14 @@ class StdlibSmokeTests(unittest.TestCase):
         generation = "def add(a, b):\n    return a + b\n```"
         self.assertEqual(extract_code(generation), "def add(a, b):\n    return a + b")
 
+    def test_eval_code_has_chat_template_flag(self):
+        from wanda_gemma.cli.eval_code import build_parser
+
+        args = build_parser().parse_args(
+            ["--generations_jsonl", "x.jsonl", "--output_dir", "out", "--use_chat_template"]
+        )
+        self.assertTrue(args.use_chat_template)
+
     def test_keyword_rubric_has_partial_and_correct_range(self):
         score = keyword_rubric_score(
             "Carbon impedes dislocation motion in iron.",

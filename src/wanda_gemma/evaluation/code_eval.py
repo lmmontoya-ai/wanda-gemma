@@ -44,10 +44,22 @@ def generate_completion(
     device: str,
     max_new_tokens: int = 512,
     temperature: float = 0.0,
+    use_chat_template: bool = False,
 ) -> str:
     """Generate one completion from a Hugging Face causal LM."""
 
-    inputs = tokenizer(prompt, return_tensors="pt").to(device)
+    if use_chat_template:
+        if not getattr(tokenizer, "chat_template", None):
+            raise ValueError("Tokenizer does not define a chat template.")
+        encoded = tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}],
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True,
+        )
+        inputs = {key: value.to(device) for key, value in encoded.items()}
+    else:
+        inputs = tokenizer(prompt, return_tensors="pt").to(device)
     inputs.pop("token_type_ids", None)
     generate_kwargs: dict[str, Any] = {
         "max_new_tokens": max_new_tokens,
