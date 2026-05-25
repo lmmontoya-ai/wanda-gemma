@@ -47,6 +47,25 @@ class StdlibSmokeTests(unittest.TestCase):
         )
         self.assertTrue(args.use_chat_template)
 
+    def test_train_pgd_accepts_plain_example_format(self):
+        from wanda_gemma.cli.train_pgd import build_parser
+
+        args = build_parser().parse_args(
+            [
+                "--model_id",
+                "model",
+                "--mask_path",
+                "mask.pt",
+                "--train_jsonl",
+                "rows.jsonl",
+                "--example_format",
+                "plain",
+                "--output_dir",
+                "out",
+            ]
+        )
+        self.assertEqual(args.example_format, "plain")
+
     def test_keyword_rubric_has_partial_and_correct_range(self):
         score = keyword_rubric_score(
             "Carbon impedes dislocation motion in iron.",

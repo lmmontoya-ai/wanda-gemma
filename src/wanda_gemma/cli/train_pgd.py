@@ -31,6 +31,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--num_train_examples", type=int, default=256)
     parser.add_argument("--calibration_mode", "--train_mode", dest="train_mode", default="prompt_plus_solution")
     parser.add_argument(
+        "--example_format",
+        default="code",
+        choices=["code", "plain"],
+        help="Format JSONL prompt/solution rows as code examples or plain supervised text.",
+    )
+    parser.add_argument(
         "--loss_on",
         default="all_tokens",
         choices=["all_tokens", "solution_tokens"],
@@ -69,6 +75,7 @@ def main(argv: list[str] | None = None) -> None:
         mode=args.train_mode,
         max_length=args.max_length,
         loss_on=args.loss_on,
+        example_format=args.example_format,
     )
     optimizer = build_adamw(model, lr=args.lr, weight_decay=args.weight_decay)
     trainer = FixedMaskPGDTrainer(
@@ -97,6 +104,7 @@ def main(argv: list[str] | None = None) -> None:
             "mask_path": args.mask_path,
             "max_steps": args.max_steps,
             "lr": args.lr,
+            "example_format": args.example_format,
             "mask_violations": violations,
         },
     )

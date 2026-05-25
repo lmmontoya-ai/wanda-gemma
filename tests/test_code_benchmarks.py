@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from wanda_gemma.data.code_benchmarks import format_code_prompt, load_mbpp_rows, write_benchmark_jsonl
+from wanda_gemma.data.code_calibration import format_plain_example, format_supervised_example
 
 
 class CodeBenchmarkTests(unittest.TestCase):
@@ -39,6 +40,24 @@ class CodeBenchmarkTests(unittest.TestCase):
         self.assertIn("assert add", rows[0]["prompt"])
         self.assertIn("def add", rows[0]["solution"])
         self.assertEqual(rows[0]["question"], "Write add.")
+
+    def test_plain_supervised_format_does_not_wrap_science_answer_as_code(self):
+        row = {
+            "prompt": "Question: Why do carbon atoms strengthen ferrite?\nAnswer:",
+            "solution": "They impede dislocation motion.",
+        }
+
+        text = format_plain_example(row)
+
+        self.assertIn("Question:", text)
+        self.assertIn("They impede dislocation motion.", text)
+        self.assertNotIn("```python", text)
+
+    def test_supervised_formatter_keeps_code_default(self):
+        row = {"prompt": "Write add.", "solution": "def add(a, b):\n    return a + b"}
+
+        self.assertIn("```python", format_supervised_example(row))
+        self.assertNotIn("```python", format_supervised_example(row, example_format="plain"))
 
 
 if __name__ == "__main__":

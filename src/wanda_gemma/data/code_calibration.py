@@ -52,15 +52,41 @@ def format_code_example(example: dict[str, Any], mode: str = "prompt_plus_soluti
     raise ValueError(f"Unknown calibration mode {mode!r}.")
 
 
+def format_plain_example(example: dict[str, Any], mode: str = "prompt_plus_solution") -> str:
+    prompt = str(example.get("prompt") or example.get("question") or example.get("problem") or "")
+    solution = _first_solution(example)
+    if mode == "prompt":
+        return prompt
+    if mode == "solution":
+        return solution
+    if mode == "prompt_plus_solution":
+        return f"{prompt.rstrip()}\n\n{solution.strip()}"
+    raise ValueError(f"Unknown calibration mode {mode!r}.")
+
+
+def format_supervised_example(
+    example: dict[str, Any],
+    *,
+    mode: str = "prompt_plus_solution",
+    example_format: str = "code",
+) -> str:
+    if example_format == "code":
+        return format_code_example(example, mode=mode)
+    if example_format == "plain":
+        return format_plain_example(example, mode=mode)
+    raise ValueError(f"Unknown example format {example_format!r}.")
+
+
 def iter_text_batches(
     examples: Iterable[dict[str, Any]],
     *,
     batch_size: int,
     mode: str = "prompt_plus_solution",
+    example_format: str = "code",
 ):
     batch: list[str] = []
     for example in examples:
-        batch.append(format_code_example(example, mode=mode))
+        batch.append(format_supervised_example(example, mode=mode, example_format=example_format))
         if len(batch) == batch_size:
             yield batch
             batch = []
@@ -69,7 +95,13 @@ def iter_text_batches(
 
 
 def _first_solution(example: dict[str, Any]) -> str:
-    value = example.get("solutions") or example.get("solution") or example.get("canonical_solution") or ""
+    value = (
+        example.get("solutions")
+        or example.get("solution")
+        or example.get("canonical_solution")
+        or example.get("answer")
+        or ""
+    )
     if isinstance(value, str):
         stripped = value.strip()
         if stripped.startswith("["):

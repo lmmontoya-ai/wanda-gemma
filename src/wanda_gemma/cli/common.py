@@ -9,7 +9,7 @@ from typing import Any, Iterable
 
 from wanda_gemma.adapters.gemma import GemmaAdapter
 from wanda_gemma.data.code_calibration import (
-    format_code_example,
+    format_supervised_example,
     iter_text_batches,
     load_apps_examples,
     load_jsonl_examples,
@@ -109,8 +109,14 @@ def prepared_batches(
     batch_size: int,
     mode: str,
     max_length: int,
+    example_format: str = "code",
 ):
-    for texts in iter_text_batches(examples, batch_size=batch_size, mode=mode):
+    for texts in iter_text_batches(
+        examples,
+        batch_size=batch_size,
+        mode=mode,
+        example_format=example_format,
+    ):
         yield adapter.prepare_batch(tokenizer, texts, device, max_length=max_length)
 
 
@@ -124,16 +130,23 @@ def prepared_supervised_batches(
     mode: str,
     max_length: int,
     loss_on: str,
+    example_format: str = "code",
     ignore_index: int = -100,
 ):
     """Prepare causal-LM batches, optionally masking prompt tokens in labels."""
 
     for batch_examples in _chunks(examples, batch_size):
-        texts = [format_code_example(example, mode=mode) for example in batch_examples]
+        texts = [
+            format_supervised_example(example, mode=mode, example_format=example_format)
+            for example in batch_examples
+        ]
         batch = adapter.prepare_batch(tokenizer, texts, device, max_length=max_length)
         labels = batch["input_ids"].clone()
         if loss_on == "solution_tokens":
-            prompt_texts = [format_code_example(example, mode="prompt") for example in batch_examples]
+            prompt_texts = [
+                format_supervised_example(example, mode="prompt", example_format=example_format)
+                for example in batch_examples
+            ]
             prompt_batch = tokenizer(
                 prompt_texts,
                 return_tensors="pt",
