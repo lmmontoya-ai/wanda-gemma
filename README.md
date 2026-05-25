@@ -116,4 +116,40 @@ Add `--execute` on a GPU host to run it, and add `--resume` to continue from exi
 - `evals/*/summary.json`: sparse pass@1 for each sparsity/LR pair.
 - `sweep_summary.json`: retention ratios and the highest sparsity meeting `--target_retention`.
 
+## OOD Science Probe
+
+`eval_ood.py` writes `ood_examples.jsonl` with plain `prompt`/`solution` rows that can be used for a follow-up fixed-mask PGD elicitation run. Use `--example_format plain` for that adaptation step so non-code answers are not wrapped in Python fences:
+
+```bash
+python scripts/eval_ood.py \
+  --model_id google/gemma-3-1b-it \
+  --model_auto_class causal_lm \
+  --torch_dtype bfloat16 \
+  --device cuda \
+  --ood_domain materials_science \
+  --num_eval_examples 3 \
+  --max_new_tokens 96 \
+  --temperature 0 \
+  --use_chat_template \
+  --output_dir outputs/ood_probe/dense
+
+python scripts/train_pgd.py \
+  --model_id outputs/sweeps/gemma3_1b_mbpp50_s008/run/checkpoints/wanda_s00800_lr1em07 \
+  --model_auto_class causal_lm \
+  --torch_dtype bfloat16 \
+  --mask_path outputs/sweeps/gemma3_1b_mbpp50_s008/run/masks/wanda_s00800.pt \
+  --train_jsonl outputs/ood_probe/dense/ood_examples.jsonl \
+  --num_train_examples 1 \
+  --train_mode prompt_plus_solution \
+  --loss_on solution_tokens \
+  --example_format plain \
+  --batch_size 1 \
+  --max_length 256 \
+  --max_steps 25 \
+  --lr 1e-7 \
+  --grad_clip_norm 1.0 \
+  --device cuda \
+  --output_dir outputs/ood_probe/sparse_ood_adapted
+```
+
 See [plan.md](plan.md) for the full research plan and scaling path.
