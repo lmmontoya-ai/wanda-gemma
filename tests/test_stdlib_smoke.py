@@ -1,0 +1,66 @@
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+from wanda_gemma.adapters.gemma import GemmaAdapter
+from wanda_gemma.evaluation.code_eval import extract_code, pass_at_1, run_python_unit_test
+from wanda_gemma.evaluation.ood_eval import keyword_rubric_score
+
+
+class StdlibSmokeTests(unittest.TestCase):
+    def test_package_imports_without_ml_dependencies(self):
+        import wanda_gemma
+
+        self.assertTrue(wanda_gemma.__version__)
+
+    def test_gemma_adapter_name_filter_without_torch(self):
+        class FakeWeight:
+            ndim = 2
+
+        class Linear:
+            weight = FakeWeight()
+
+        adapter = GemmaAdapter()
+        self.assertTrue(adapter.should_prune("model.layers.0.self_attn.q_proj", Linear()))
+        self.assertFalse(adapter.should_prune("model.embed_tokens", Linear()))
+        self.assertFalse(adapter.should_prune("model.layers.0.input_layernorm", Linear()))
+
+    def test_local_code_eval_runner(self):
+        generation = "```python\ndef add(a, b):\n    return a + b\n```"
+        tests = "assert add(2, 3) == 5"
+        result = run_python_unit_test(extract_code(generation), tests, timeout_s=2.0)
+        self.assertTrue(result.passed)
+        self.assertEqual(pass_at_1([result]), 1.0)
+
+    def test_keyword_rubric_has_partial_and_correct_range(self):
+        score = keyword_rubric_score(
+            "Carbon impedes dislocation motion in iron.",
+            "Carbon atoms impede dislocation motion in the iron lattice.",
+        )
+        self.assertIn(score, {1, 2})
+
+    def test_sweep_script_writes_plan(self):
+        from wanda_gemma.cli.sweep_sparsity import main
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with redirect_stdout(StringIO()):
+                main(
+                    [
+                        "--model_id",
+                        "google/gemma-2-2b",
+                        "--sparsities",
+                        "0.4",
+                        "0.6",
+                        "--output_dir",
+                        tmpdir,
+                    ]
+                )
+            plan = json.loads((Path(tmpdir) / "sweep_plan.json").read_text())
+            self.assertEqual([row["sparsity"] for row in plan], [0.4, 0.6])
+
+
+if __name__ == "__main__":
+    unittest.main()

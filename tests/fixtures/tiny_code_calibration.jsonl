@@ -1,0 +1,3 @@
+{"question": "Write Python code for add.", "solution": "def add(a, b):\n    return a + b"}
+{"question": "Write Python code for square.", "solution": "def square(x):\n    return x * x"}
+{"question": "Write Python code for identity.", "solution": "def identity(x):\n    return x"}

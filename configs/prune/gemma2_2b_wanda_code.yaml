@@ -1,0 +1,11 @@
+model_id: google/gemma-2-2b
+adapter: gemma
+method: wanda
+sparsity: 0.60
+calibration_dataset: apps
+calibration_mode: prompt_plus_solution
+num_calibration_examples: 256
+batch_size: 1
+max_length: 2048
+seed: 0
+output_path: outputs/masks/gemma2_2b_apps_wanda_s60.pt

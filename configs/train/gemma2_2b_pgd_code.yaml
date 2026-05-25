@@ -1,0 +1,11 @@
+model_id: google/gemma-2-2b
+adapter: gemma
+mask_path: outputs/masks/gemma2_2b_apps_wanda_s60.pt
+train_dataset: apps
+train_mode: prompt_plus_solution
+num_train_examples: 256
+max_steps: 1000
+lr: 2.0e-5
+weight_decay: 0.0
+grad_clip_norm: 1.0
+output_dir: outputs/checkpoints/gemma2_2b_wanda_s60_pgd
