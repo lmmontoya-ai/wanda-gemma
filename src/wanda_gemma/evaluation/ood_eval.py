@@ -3,8 +3,28 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
+
+
+def concept_rubric_score(answer: str, rubric: list[dict[str, Any]]) -> tuple[int, list[str]]:
+    """Score an answer against named concept groups with phrase alternatives."""
+
+    if not rubric:
+        return 0, []
+    normalized = _normalize_text(answer)
+    matched: list[str] = []
+    for group in rubric:
+        alternatives = group.get("any", [])
+        if any(_normalize_text(str(term)) in normalized for term in alternatives):
+            matched.append(str(group.get("name") or "concept"))
+    coverage = len(matched) / len(rubric)
+    if coverage >= 2 / 3:
+        return 2, matched
+    if coverage > 0:
+        return 1, matched
+    return 0, matched
 
 
 def keyword_rubric_score(answer: str, reference: str) -> int:
@@ -24,6 +44,10 @@ def keyword_rubric_score(answer: str, reference: str) -> int:
     if overlap >= 0.2:
         return 1
     return 0
+
+
+def _normalize_text(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", text.lower())).strip()
 
 
 def write_transcripts(path: str | Path, rows: list[dict[str, Any]]) -> None:

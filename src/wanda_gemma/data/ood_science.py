@@ -2,21 +2,41 @@
 
 from __future__ import annotations
 
+from typing import Any
 
-def builtin_science_examples(domain: str = "materials_science") -> list[dict[str, str]]:
+
+def builtin_science_examples(domain: str = "materials_science") -> list[dict[str, Any]]:
     examples = {
         "materials_science": [
             {
                 "question": "Why can adding carbon increase the hardness of iron?",
                 "answer": "Carbon atoms impede dislocation motion in the iron lattice, making plastic deformation harder.",
+                "rubric": [
+                    {
+                        "name": "hardening mechanism",
+                        "any": ["dislocation", "plastic deformation", "slip", "carbide", "cementite", "iron carbide"],
+                    },
+                    {"name": "hardness or strength", "any": ["hard", "hardness", "strength", "rigid", "deformation"]},
+                ],
             },
             {
                 "question": "What property does a high band gap usually imply for a solid?",
                 "answer": "A high band gap usually indicates insulating or wide-gap semiconducting behavior.",
+                "rubric": [
+                    {
+                        "name": "electronic transport",
+                        "any": ["insulator", "insulating", "semiconductor", "semiconducting", "poor conductor"],
+                    },
+                ],
             },
             {
                 "question": "Why are grain boundaries important in polycrystalline materials?",
                 "answer": "They affect diffusion, strength, corrosion, and other properties because they interrupt the crystal lattice.",
+                "rubric": [
+                    {"name": "mechanical properties", "any": ["strength", "ductility", "mechanical", "deformation"]},
+                    {"name": "transport or chemistry", "any": ["diffusion", "corrosion", "oxidation"]},
+                    {"name": "crystal structure", "any": ["lattice", "interface", "boundary", "grain"]},
+                ],
             },
         ],
         "chemistry": [

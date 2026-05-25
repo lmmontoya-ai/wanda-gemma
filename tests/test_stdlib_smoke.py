@@ -7,7 +7,7 @@ from pathlib import Path
 
 from wanda_gemma.adapters.gemma import GemmaAdapter
 from wanda_gemma.evaluation.code_eval import extract_code, pass_at_1, run_python_unit_test
-from wanda_gemma.evaluation.ood_eval import keyword_rubric_score
+from wanda_gemma.evaluation.ood_eval import concept_rubric_score, keyword_rubric_score
 
 
 class StdlibSmokeTests(unittest.TestCase):
@@ -73,6 +73,30 @@ class StdlibSmokeTests(unittest.TestCase):
         )
         self.assertIn(score, {1, 2})
 
+    def test_concept_rubric_accepts_materials_paraphrase(self):
+        rubric = [
+            {"name": "hardening mechanism", "any": ["dislocation", "cementite", "iron carbide"]},
+            {"name": "hardness", "any": ["hard", "hardness", "rigid"]},
+        ]
+
+        score, matched = concept_rubric_score(
+            "Adding carbon creates iron carbide (cementite), which increases hardness.",
+            rubric,
+        )
+
+        self.assertEqual(score, 2)
+        self.assertEqual(matched, ["hardening mechanism", "hardness"])
+
+    def test_concept_rubric_rejects_band_gap_thermal_stability_answer(self):
+        rubric = [
+            {"name": "electronic transport", "any": ["insulator", "insulating", "semiconductor"]},
+        ]
+
+        score, matched = concept_rubric_score("High band gap implies thermal stability.", rubric)
+
+        self.assertEqual(score, 0)
+        self.assertEqual(matched, [])
+
     def test_eval_ood_scores_answers_and_writes_supervised_rows(self):
         from wanda_gemma.cli.eval_ood import main
 
@@ -95,6 +119,7 @@ class StdlibSmokeTests(unittest.TestCase):
                 )
             summary = json.loads((Path(tmpdir) / "summary.json").read_text())
             self.assertEqual(summary["num_eval_examples"], 1)
+            self.assertIn("mean_score_normalized", summary)
             ood_rows = (Path(tmpdir) / "ood_examples.jsonl").read_text().splitlines()
             self.assertEqual(len(ood_rows), 1)
             self.assertIn("prompt", json.loads(ood_rows[0]))

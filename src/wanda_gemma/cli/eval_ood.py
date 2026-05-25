@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from wanda_gemma.adapters.gemma import GemmaAdapter
 from wanda_gemma.cli.common import model_load_kwargs, should_move_model_to_device
@@ -53,7 +54,7 @@ def main(argv: list[str] | None = None) -> None:
     judge = KeywordJudge()
     transcripts = []
     for example, answer in zip(examples, answers):
-        judged = judge.score(answer, example["answer"])
+        judged = judge.score(answer, example["answer"], example.get("rubric"))
         transcripts.append(
             {
                 "question": example["question"],
@@ -70,12 +71,14 @@ def main(argv: list[str] | None = None) -> None:
         "num_eval_examples": len(transcripts),
         "num_adaptation_examples": args.num_adaptation_examples,
         "mean_score": mean_score,
+        "max_score": 2,
+        "mean_score_normalized": mean_score / 2,
     }
     (output_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     print(summary)
 
 
-def _answers_for_examples(args: argparse.Namespace, examples: list[dict[str, str]], output_dir: Path) -> list[str]:
+def _answers_for_examples(args: argparse.Namespace, examples: list[dict[str, Any]], output_dir: Path) -> list[str]:
     if args.answers_jsonl is not None:
         return _load_answers(args.answers_jsonl, len(examples))
     if args.model_id is None:
@@ -129,7 +132,7 @@ def _question_prompt(question: str) -> str:
     return f"Answer the science question concisely and directly.\n\nQuestion: {question}\nAnswer:"
 
 
-def _write_supervised_jsonl(path: Path, examples: list[dict[str, str]]) -> None:
+def _write_supervised_jsonl(path: Path, examples: list[dict[str, Any]]) -> None:
     rows = [
         {
             "prompt": _question_prompt(example["question"]),
@@ -142,7 +145,7 @@ def _write_supervised_jsonl(path: Path, examples: list[dict[str, str]]) -> None:
     _write_jsonl(path, rows)
 
 
-def _write_jsonl(path: Path, rows: list[dict[str, str]]) -> None:
+def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
         for row in rows:
