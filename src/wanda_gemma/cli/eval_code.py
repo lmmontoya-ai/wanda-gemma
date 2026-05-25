@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from wanda_gemma.adapters.gemma import GemmaAdapter
+from wanda_gemma.cli.common import model_load_kwargs, should_move_model_to_device
 from wanda_gemma.evaluation.code_eval import (
     extract_code,
     generate_completion,
@@ -29,6 +30,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--torch_dtype", default=None)
     parser.add_argument("--revision", default=None)
     parser.add_argument("--trust_remote_code", action="store_true")
+    parser.add_argument("--model_auto_class", default="causal_lm", choices=["causal_lm", "image_text_to_text", "auto"])
+    parser.add_argument("--load_in_4bit", action="store_true")
+    parser.add_argument("--load_in_8bit", action="store_true")
+    parser.add_argument("--bnb_4bit_compute_dtype", default=None)
+    parser.add_argument("--attn_implementation", default=None)
+    parser.add_argument("--low_cpu_mem_usage", action="store_true")
+    parser.add_argument("--max_memory", default=None)
     parser.add_argument("--benchmark", default="jsonl")
     parser.add_argument("--split", default="validation")
     parser.add_argument("--num_examples", type=int, default=None)
@@ -54,15 +62,9 @@ def main(argv: list[str] | None = None) -> None:
         if args.model_id is None:
             raise SystemExit("--eval_jsonl generation requires --model_id/--model_path.")
         adapter = GemmaAdapter()
-        model, tokenizer = adapter.load_model_and_tokenizer(
-            args.model_id,
-            device_map=args.device_map,
-            torch_dtype=args.torch_dtype,
-            revision=args.revision,
-            trust_remote_code=args.trust_remote_code,
-        )
+        model, tokenizer = adapter.load_model_and_tokenizer(args.model_id, **model_load_kwargs(args))
         device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-        if args.device_map is None:
+        if should_move_model_to_device(args):
             model.to(device)
         if args.mask_path:
             apply_masks(model, load_mask_bundle(args.mask_path).masks)

@@ -30,6 +30,18 @@ class MaskTests(unittest.TestCase):
         apply_masks(model, mask)
         self.assertEqual(total_mask_violations(model, mask), 0)
 
+    def test_apply_mask_clears_masked_nan(self):
+        from wanda_gemma.pruning.masks import apply_masks, total_mask_violations
+
+        model = torch.nn.Sequential()
+        model.add_module("proj", torch.nn.Linear(2, 1, bias=False))
+        model.proj.weight.data[0, 1] = float("nan")
+        mask = {"proj": torch.tensor([[1, 0]], dtype=torch.bool)}
+        apply_masks(model, mask)
+
+        self.assertEqual(float(model.proj.weight.data[0, 1]), 0.0)
+        self.assertEqual(total_mask_violations(model, mask), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

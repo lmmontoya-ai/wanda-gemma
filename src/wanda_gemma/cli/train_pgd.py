@@ -5,11 +5,18 @@ from __future__ import annotations
 import argparse
 from itertools import cycle
 
-from wanda_gemma.cli.common import add_model_args, get_adapter, load_code_examples, prepared_supervised_batches
+from wanda_gemma.cli.common import (
+    add_model_args,
+    get_adapter,
+    load_code_examples,
+    model_load_kwargs,
+    prepared_supervised_batches,
+    should_move_model_to_device,
+)
 from wanda_gemma.pruning.masks import apply_masks, load_mask_bundle, total_mask_violations
 from wanda_gemma.training.losses import causal_lm_loss
 from wanda_gemma.training.optim import build_adamw
-from wanda_gemma.training.pgd import FixedMaskPGDTrainer
+from wanda_gemma.training.pgd import FixedMaskPGDTrainer, freeze_non_mask_parameters
 from wanda_gemma.utils.imports import require_torch
 from wanda_gemma.utils.logging import JsonlLogger, write_json
 
@@ -43,18 +50,15 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     torch = require_torch()
     adapter = get_adapter(args.adapter)
-    model, tokenizer = adapter.load_model_and_tokenizer(
-        args.model_id,
-        device_map=args.device_map,
-        torch_dtype=args.torch_dtype,
-        revision=args.revision,
-        trust_remote_code=args.trust_remote_code,
-    )
+    if args.load_in_4bit or args.load_in_8bit:
+        raise SystemExit("Fixed-mask PGD requires trainable dense weights; do not use 4-bit/8-bit loading.")
+    model, tokenizer = adapter.load_model_and_tokenizer(args.model_id, **model_load_kwargs(args))
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-    if args.device_map is None:
+    if should_move_model_to_device(args):
         model.to(device)
     bundle = load_mask_bundle(args.mask_path)
     apply_masks(model, bundle.masks)
+    freeze_non_mask_parameters(model, bundle.masks)
     examples = load_code_examples(args)
     batches = prepared_supervised_batches(
         adapter,

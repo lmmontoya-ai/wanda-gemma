@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from wanda_gemma.cli.common import add_model_args, get_adapter
+from wanda_gemma.cli.common import add_model_args, get_adapter, model_load_kwargs, should_move_model_to_device
 from wanda_gemma.pruning.masks import apply_masks, load_mask_bundle, total_mask_violations
 from wanda_gemma.utils.imports import require_torch
 
@@ -21,15 +21,9 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     torch = require_torch()
     adapter = get_adapter(args.adapter)
-    model, tokenizer = adapter.load_model_and_tokenizer(
-        args.model_id,
-        device_map=args.device_map,
-        torch_dtype=args.torch_dtype,
-        revision=args.revision,
-        trust_remote_code=args.trust_remote_code,
-    )
+    model, tokenizer = adapter.load_model_and_tokenizer(args.model_id, **model_load_kwargs(args))
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-    if args.device_map is None:
+    if should_move_model_to_device(args):
         model.to(device)
     bundle = load_mask_bundle(args.mask_path)
     apply_masks(model, bundle.masks)

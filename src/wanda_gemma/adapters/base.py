@@ -29,6 +29,13 @@ class ModelAdapter(ABC):
         torch_dtype: str | None = None,
         revision: str | None = None,
         trust_remote_code: bool = False,
+        model_auto_class: str = "causal_lm",
+        load_in_4bit: bool = False,
+        load_in_8bit: bool = False,
+        bnb_4bit_compute_dtype: str | None = None,
+        attn_implementation: str | None = None,
+        low_cpu_mem_usage: bool | None = None,
+        max_memory: dict[str, str] | None = None,
     ) -> tuple[Any, Any]:
         """Load a causal LM and tokenizer."""
 

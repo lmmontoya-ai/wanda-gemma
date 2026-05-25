@@ -1,1 +1,1 @@
-{"prompt": "Write Python code for square.", "tests": "def fallback_square(x):\n    return x * x\nassert fallback_square(4) == 16"}
+{"prompt": "Write Python code for square.", "tests": "assert square(4) == 16"}

@@ -52,17 +52,20 @@ def named_masked_parameters(model: Any, masks: Mapping[str, Any]):
 def apply_masks(model: Any, masks: Mapping[str, Any]) -> None:
     """Clamp masked weights to zero in-place."""
 
+    torch = require_torch()
     for _, parameter, mask in named_masked_parameters(model, masks):
-        parameter.data.mul_(mask.to(device=parameter.device, dtype=parameter.dtype))
+        keep = mask.to(device=parameter.device, dtype=torch.bool)
+        parameter.data.masked_fill_(~keep, 0)
 
 
 def validate_masks_are_zero(model: Any, masks: Mapping[str, Any]) -> dict[str, int]:
     """Return per-module counts of masked coordinates that are nonzero."""
 
+    torch = require_torch()
     violations: dict[str, int] = {}
     for name, parameter, mask in named_masked_parameters(model, masks):
-        local_mask = mask.to(device=parameter.device, dtype=parameter.dtype)
-        count = int((parameter.data * (1 - local_mask)).ne(0).sum().item())
+        keep = mask.to(device=parameter.device, dtype=torch.bool)
+        count = int(parameter.data.masked_select(~keep).ne(0).sum().item())
         violations[name] = count
     return violations
 

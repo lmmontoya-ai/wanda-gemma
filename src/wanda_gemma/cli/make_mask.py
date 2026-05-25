@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import argparse
 
-from wanda_gemma.cli.common import add_model_args, get_adapter, load_code_examples, prepared_batches
+from wanda_gemma.cli.common import (
+    add_model_args,
+    get_adapter,
+    load_code_examples,
+    model_load_kwargs,
+    prepared_batches,
+    should_move_model_to_device,
+)
 from wanda_gemma.pruning.magnitude import build_magnitude_masks
 from wanda_gemma.pruning.masks import save_mask_bundle
 from wanda_gemma.pruning.random import build_random_masks
@@ -32,15 +39,9 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     torch = require_torch()
     adapter = get_adapter(args.adapter)
-    model, tokenizer = adapter.load_model_and_tokenizer(
-        args.model_id,
-        device_map=args.device_map,
-        torch_dtype=args.torch_dtype,
-        revision=args.revision,
-        trust_remote_code=args.trust_remote_code,
-    )
+    model, tokenizer = adapter.load_model_and_tokenizer(args.model_id, **model_load_kwargs(args))
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
-    if args.device_map is None:
+    if should_move_model_to_device(args):
         model.to(device)
     prunable = list(adapter.iter_prunable_linears(model))
     metadata = {

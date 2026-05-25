@@ -12,9 +12,11 @@ from wanda_gemma.utils.imports import require_torch
 def apply_gradient_masks(model: Any, masks: Mapping[str, Any]) -> None:
     """Zero gradients on pruned coordinates before the optimizer step."""
 
+    torch = require_torch()
     for _, parameter, mask in named_masked_parameters(model, masks):
         if parameter.grad is not None:
-            parameter.grad.data.mul_(mask.to(device=parameter.device, dtype=parameter.grad.dtype))
+            keep = mask.to(device=parameter.device, dtype=torch.bool)
+            parameter.grad.data.masked_fill_(~keep, 0)
 
 
 def apply_optimizer_state_masks(optimizer: Any, model: Any, masks: Mapping[str, Any]) -> int:
@@ -24,17 +26,25 @@ def apply_optimizer_state_masks(optimizer: Any, model: Any, masks: Mapping[str, 
     clamping. This is useful as a logged invariant.
     """
 
+    torch = require_torch()
     violations = 0
     for _, parameter, mask in named_masked_parameters(model, masks):
         state = optimizer.state.get(parameter, {})
-        local_mask = mask.to(device=parameter.device)
+        keep = mask.to(device=parameter.device, dtype=torch.bool)
         for value in state.values():
             if getattr(value, "shape", None) != parameter.shape:
                 continue
-            state_mask = local_mask.to(dtype=value.dtype)
-            violations += int((value.data * (1 - state_mask)).ne(0).sum().item())
-            value.data.mul_(state_mask)
+            violations += int(value.data.masked_select(~keep).ne(0).sum().item())
+            value.data.masked_fill_(~keep, 0)
     return violations
+
+
+def freeze_non_mask_parameters(model: Any, masks: Mapping[str, Any]) -> None:
+    """Train only parameters that have fixed support masks."""
+
+    trainable_names = {f"{module_name}.weight" for module_name in masks}
+    for name, parameter in model.named_parameters():
+        parameter.requires_grad = name in trainable_names
 
 
 def projected_optimizer_step(

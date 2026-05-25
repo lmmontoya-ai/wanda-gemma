@@ -25,6 +25,14 @@ class WANDAMathTests(unittest.TestCase):
         mask = make_per_row_mask(score, sparsity=0.4)
         self.assertTrue(torch.equal(mask.sum(dim=1), torch.tensor([3, 3, 3])))
 
+    def test_prune_count_matches_wanda_floor_rule(self):
+        from wanda_gemma.pruning.wanda import make_per_row_mask
+
+        score = torch.arange(10, dtype=torch.float32).reshape(2, 5)
+        mask = make_per_row_mask(score, sparsity=0.5)
+        # Official Wanda uses int(C_in * sparsity): int(5 * 0.5) == 2 pruned.
+        self.assertTrue(torch.equal(mask.sum(dim=1), torch.tensor([3, 3])))
+
 
 if __name__ == "__main__":
     unittest.main()

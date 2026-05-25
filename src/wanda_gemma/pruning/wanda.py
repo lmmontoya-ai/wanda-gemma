@@ -13,7 +13,7 @@ from wanda_gemma.utils.imports import require_torch
 def _prune_count(n_cols: int, sparsity: float) -> int:
     if not 0.0 <= sparsity <= 1.0:
         raise ValueError("sparsity must be in [0, 1].")
-    return max(0, min(n_cols, int(round(sparsity * n_cols))))
+    return max(0, min(n_cols, int(sparsity * n_cols)))
 
 
 def make_per_row_mask(score: Any, sparsity: float) -> Any:

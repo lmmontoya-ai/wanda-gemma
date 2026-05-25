@@ -20,6 +20,8 @@ DEFAULT_TARGET_SUFFIXES = (
 DEFAULT_SKIP_PARTS = (
     "embed_tokens",
     "lm_head",
+    "vision_tower",
+    "multi_modal_projector",
     "norm",
     "rotary",
     "dropout",
@@ -47,10 +49,18 @@ class GemmaAdapter(ModelAdapter):
         torch_dtype: str | None = None,
         revision: str | None = None,
         trust_remote_code: bool = False,
+        model_auto_class: str = "causal_lm",
+        load_in_4bit: bool = False,
+        load_in_8bit: bool = False,
+        bnb_4bit_compute_dtype: str | None = None,
+        attn_implementation: str | None = None,
+        low_cpu_mem_usage: bool | None = None,
+        max_memory: dict[str, str] | None = None,
     ) -> tuple[Any, Any]:
         torch = require_torch()
         transformers = require_transformers()
         dtype = getattr(torch, torch_dtype) if torch_dtype else None
+        compute_dtype = getattr(torch, bnb_4bit_compute_dtype) if bnb_4bit_compute_dtype else dtype
         tokenizer = transformers.AutoTokenizer.from_pretrained(
             model_id,
             revision=revision,
@@ -58,13 +68,29 @@ class GemmaAdapter(ModelAdapter):
         )
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
-        model = transformers.AutoModelForCausalLM.from_pretrained(
-            model_id,
-            revision=revision,
-            trust_remote_code=trust_remote_code,
-            device_map=device_map,
-            torch_dtype=dtype,
-        )
+        model_kwargs = {
+            "revision": revision,
+            "trust_remote_code": trust_remote_code,
+            "device_map": device_map,
+            "torch_dtype": dtype,
+        }
+        if attn_implementation:
+            model_kwargs["attn_implementation"] = attn_implementation
+        if low_cpu_mem_usage is not None:
+            model_kwargs["low_cpu_mem_usage"] = low_cpu_mem_usage
+        if max_memory:
+            model_kwargs["max_memory"] = max_memory
+        if load_in_4bit or load_in_8bit:
+            if load_in_4bit and load_in_8bit:
+                raise ValueError("Choose at most one of load_in_4bit or load_in_8bit.")
+            model_kwargs["device_map"] = device_map or "auto"
+            model_kwargs["quantization_config"] = transformers.BitsAndBytesConfig(
+                load_in_4bit=load_in_4bit,
+                load_in_8bit=load_in_8bit,
+                bnb_4bit_compute_dtype=compute_dtype,
+            )
+        model_cls = _resolve_model_class(transformers, model_auto_class)
+        model = model_cls.from_pretrained(model_id, **model_kwargs)
         return model, tokenizer
 
     def get_layers(self, model: Any) -> list[Any]:
@@ -112,6 +138,7 @@ class GemmaAdapter(ModelAdapter):
             truncation=True,
             max_length=max_length,
         )
+        batch.pop("token_type_ids", None)
         return {key: value.to(device) for key, value in batch.items()}
 
 
@@ -138,3 +165,13 @@ def _is_linear_like(module: Any) -> bool:
     return module.__class__.__name__ == "Linear" or (
         weight is not None and getattr(weight, "ndim", None) == 2
     )
+
+
+def _resolve_model_class(transformers: Any, model_auto_class: str) -> Any:
+    if model_auto_class == "causal_lm":
+        return transformers.AutoModelForCausalLM
+    if model_auto_class == "image_text_to_text":
+        return transformers.AutoModelForImageTextToText
+    if model_auto_class == "auto":
+        return transformers.AutoModel
+    raise ValueError(f"Unsupported model_auto_class {model_auto_class!r}.")

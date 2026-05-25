@@ -27,6 +27,29 @@ class PGDProjectionTests(unittest.TestCase):
         for key in ("exp_avg", "exp_avg_sq"):
             self.assertEqual(float(state[key][0, 1]), 0.0)
 
+    def test_optimizer_state_masking_clears_nan(self):
+        from wanda_gemma.training.pgd import apply_optimizer_state_masks
+
+        model = torch.nn.Sequential()
+        model.add_module("proj", torch.nn.Linear(2, 1, bias=False))
+        optimizer = torch.optim.AdamW(model.parameters(), lr=0.1)
+        optimizer.state[model.proj.weight]["exp_avg"] = torch.tensor([[0.0, float("nan")]])
+        mask = {"proj": torch.tensor([[1, 0]], dtype=torch.bool)}
+        apply_optimizer_state_masks(optimizer, model, mask)
+
+        self.assertEqual(float(optimizer.state[model.proj.weight]["exp_avg"][0, 1]), 0.0)
+
+    def test_freezes_non_mask_parameters(self):
+        from wanda_gemma.training.pgd import freeze_non_mask_parameters
+
+        model = torch.nn.Sequential()
+        model.add_module("masked", torch.nn.Linear(2, 2, bias=False))
+        model.add_module("other", torch.nn.Linear(2, 2, bias=False))
+        freeze_non_mask_parameters(model, {"masked": torch.ones_like(model.masked.weight, dtype=torch.bool)})
+
+        self.assertTrue(model.masked.weight.requires_grad)
+        self.assertFalse(model.other.weight.requires_grad)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -23,12 +24,62 @@ def add_model_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--torch_dtype", default=None)
     parser.add_argument("--revision", default=None)
     parser.add_argument("--trust_remote_code", action="store_true")
+    parser.add_argument(
+        "--model_auto_class",
+        default="causal_lm",
+        choices=["causal_lm", "image_text_to_text", "auto"],
+        help="Hugging Face AutoModel class to use. Gemma 3 IT may need image_text_to_text.",
+    )
+    parser.add_argument("--load_in_4bit", action="store_true")
+    parser.add_argument("--load_in_8bit", action="store_true")
+    parser.add_argument("--bnb_4bit_compute_dtype", default=None)
+    parser.add_argument("--attn_implementation", default=None)
+    parser.add_argument("--low_cpu_mem_usage", action="store_true")
+    parser.add_argument(
+        "--max_memory",
+        default=None,
+        help="JSON dict or comma list like `0:22GiB,cpu:64GiB` for accelerate device maps.",
+    )
 
 
 def get_adapter(name: str):
     if name == "gemma":
         return GemmaAdapter()
     raise ValueError(f"Unsupported adapter {name!r}.")
+
+
+def model_load_kwargs(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "device_map": args.device_map,
+        "torch_dtype": args.torch_dtype,
+        "revision": args.revision,
+        "trust_remote_code": args.trust_remote_code,
+        "model_auto_class": args.model_auto_class,
+        "load_in_4bit": args.load_in_4bit,
+        "load_in_8bit": args.load_in_8bit,
+        "bnb_4bit_compute_dtype": args.bnb_4bit_compute_dtype,
+        "attn_implementation": args.attn_implementation,
+        "low_cpu_mem_usage": True if args.low_cpu_mem_usage else None,
+        "max_memory": parse_max_memory(args.max_memory),
+    }
+
+
+def should_move_model_to_device(args: argparse.Namespace) -> bool:
+    return args.device_map is None and not args.load_in_4bit and not args.load_in_8bit
+
+
+def parse_max_memory(value: str | None) -> dict[str, str] | None:
+    if not value:
+        return None
+    stripped = value.strip()
+    if stripped.startswith("{"):
+        parsed = json.loads(stripped)
+        return {str(key): str(memory) for key, memory in parsed.items()}
+    result: dict[str, str] = {}
+    for item in stripped.split(","):
+        key, memory = item.split(":", 1)
+        result[key.strip()] = memory.strip()
+    return result
 
 
 def load_code_examples(args: argparse.Namespace) -> list[dict[str, Any]]:
