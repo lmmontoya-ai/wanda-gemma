@@ -54,6 +54,32 @@ class StdlibSmokeTests(unittest.TestCase):
         )
         self.assertIn(score, {1, 2})
 
+    def test_eval_ood_scores_answers_and_writes_supervised_rows(self):
+        from wanda_gemma.cli.eval_ood import main
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            answers_path = Path(tmpdir) / "answers.jsonl"
+            answers_path.write_text(
+                json.dumps({"answer": "Carbon atoms impede dislocation motion in iron."}) + "\n",
+                encoding="utf-8",
+            )
+            with redirect_stdout(StringIO()):
+                main(
+                    [
+                        "--answers_jsonl",
+                        str(answers_path),
+                        "--num_eval_examples",
+                        "1",
+                        "--output_dir",
+                        tmpdir,
+                    ]
+                )
+            summary = json.loads((Path(tmpdir) / "summary.json").read_text())
+            self.assertEqual(summary["num_eval_examples"], 1)
+            ood_rows = (Path(tmpdir) / "ood_examples.jsonl").read_text().splitlines()
+            self.assertEqual(len(ood_rows), 1)
+            self.assertIn("prompt", json.loads(ood_rows[0]))
+
     def test_sweep_script_writes_plan(self):
         from wanda_gemma.cli.sweep_sparsity import main
 
