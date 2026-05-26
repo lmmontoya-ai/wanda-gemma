@@ -47,6 +47,40 @@ class StdlibSmokeTests(unittest.TestCase):
         )
         self.assertTrue(args.use_chat_template)
 
+    def test_eval_code_streams_results_for_existing_generations(self):
+        from wanda_gemma.cli.eval_code import main
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generations_path = Path(tmpdir) / "generations_input.jsonl"
+            generations_path.write_text(
+                json.dumps(
+                    {
+                        "generation": "def add(a, b):\n    return a + b",
+                        "tests": "assert add(2, 3) == 5",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            with redirect_stdout(StringIO()) as stdout:
+                main(
+                    [
+                        "--generations_jsonl",
+                        str(generations_path),
+                        "--output_dir",
+                        tmpdir,
+                        "--progress_every",
+                        "1",
+                    ]
+                )
+
+            self.assertIn("evaluated 1/1", stdout.getvalue())
+            eval_rows = (Path(tmpdir) / "eval_results.jsonl").read_text().splitlines()
+            self.assertEqual(len(eval_rows), 1)
+            self.assertTrue(json.loads(eval_rows[0])["passed"])
+            summary = json.loads((Path(tmpdir) / "summary.json").read_text())
+            self.assertEqual(summary["pass_at_1"], 1.0)
+
     def test_train_pgd_accepts_plain_example_format(self):
         from wanda_gemma.cli.train_pgd import build_parser
 

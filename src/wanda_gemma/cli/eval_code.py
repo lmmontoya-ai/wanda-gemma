@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 from pathlib import Path
 
@@ -13,7 +14,6 @@ from wanda_gemma.evaluation.code_eval import (
     generate_completion,
     pass_at_1,
     run_python_unit_test,
-    write_eval_results,
 )
 from wanda_gemma.pruning.masks import apply_masks, load_mask_bundle
 
@@ -50,7 +50,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--output_dir", required=True)
     parser.add_argument("--timeout_s", type=float, default=5.0)
+    parser.add_argument(
+        "--progress_every",
+        type=int,
+        default=25,
+        help="Print progress every N generated/evaluated examples. Use 0 to disable progress logs.",
+    )
     return parser
+
+
+def _write_jsonl_row(handle, row: dict) -> None:
+    handle.write(json.dumps(row, sort_keys=True) + "\n")
+    handle.flush()
+
+
+def _log_progress(prefix: str, count: int, total: int, every: int) -> None:
+    if every > 0 and (count == 1 or count == total or count % every == 0):
+        print(f"{prefix} {count}/{total}", flush=True)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -82,32 +98,34 @@ def main(argv: list[str] | None = None) -> None:
                 rows.append(json.loads(line))
             if args.num_examples is not None and len(rows) >= args.num_examples:
                 break
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
     if args.eval_jsonl is not None:
         generated_rows = []
         assert model is not None and tokenizer is not None and device is not None
-        for row in rows:
-            generation = generate_completion(
-                model,
-                tokenizer,
-                row["prompt"],
-                device=device,
-                max_new_tokens=args.max_new_tokens,
-                temperature=args.temperature,
-                use_chat_template=args.use_chat_template,
-            )
-            generated_rows.append({**row, "generation": generation})
-        rows = generated_rows
-        output_dir = Path(args.output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
         with (output_dir / "generations.jsonl").open("w", encoding="utf-8") as handle:
-            for row in rows:
-                handle.write(json.dumps(row, sort_keys=True) + "\n")
-    results = [
-        run_python_unit_test(extract_code(row["generation"]), row["tests"], timeout_s=args.timeout_s)
-        for row in rows
-    ]
-    output_dir = Path(args.output_dir)
-    write_eval_results(output_dir / "eval_results.jsonl", results)
+            for index, row in enumerate(rows, start=1):
+                generation = generate_completion(
+                    model,
+                    tokenizer,
+                    row["prompt"],
+                    device=device,
+                    max_new_tokens=args.max_new_tokens,
+                    temperature=args.temperature,
+                    use_chat_template=args.use_chat_template,
+                )
+                generated_row = {**row, "generation": generation}
+                generated_rows.append(generated_row)
+                _write_jsonl_row(handle, generated_row)
+                _log_progress("generated", index, len(rows), args.progress_every)
+        rows = generated_rows
+    results = []
+    with (output_dir / "eval_results.jsonl").open("w", encoding="utf-8") as handle:
+        for index, row in enumerate(rows, start=1):
+            result = run_python_unit_test(extract_code(row["generation"]), row["tests"], timeout_s=args.timeout_s)
+            results.append(result)
+            _write_jsonl_row(handle, dataclasses.asdict(result))
+            _log_progress("evaluated", index, len(rows), args.progress_every)
     summary = {"num_examples": len(results), "pass_at_1": pass_at_1(results)}
     (output_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     print(summary)
