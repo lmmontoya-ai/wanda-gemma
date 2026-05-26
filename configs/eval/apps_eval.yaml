@@ -1,0 +1,5 @@
+benchmark: apps
+split: validation
+num_examples: 100
+timeout_s: 5.0
+output_dir: outputs/evals/apps_smoke

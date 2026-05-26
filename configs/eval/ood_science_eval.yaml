@@ -1,0 +1,4 @@
+ood_domain: materials_science
+num_adaptation_examples: 1
+num_eval_examples: 50
+output_dir: outputs/ood/materials_s1

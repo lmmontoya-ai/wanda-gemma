@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wanda-gemma"
+version = "0.1.0"
+description = "WANDA pruning plus fixed-mask projected sparse recovery for Gemma-family causal language models."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "wanda-gemma contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+ml = [
+  "torch>=2.2",
+  "transformers>=4.42,<5",
+  "datasets>=2.18,<5",
+  "accelerate>=0.29,<2",
+  "bitsandbytes>=0.43",
+  "pyyaml>=6.0",
+]
+test = [
+  "pytest>=8.0,<10",
+]
+dev = [
+  "wanda-gemma[ml,test]",
+]
+
+[project.scripts]
+wanda-make-mask = "wanda_gemma.cli.make_mask:main"
+wanda-apply-mask = "wanda_gemma.cli.apply_mask:main"
+wanda-train-pgd = "wanda_gemma.cli.train_pgd:main"
+wanda-eval-code = "wanda_gemma.cli.eval_code:main"
+wanda-eval-ood = "wanda_gemma.cli.eval_ood:main"
+wanda-prepare-code-eval = "wanda_gemma.cli.prepare_code_eval:main"
+wanda-sweep-sparsity = "wanda_gemma.cli.sweep_sparsity:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
